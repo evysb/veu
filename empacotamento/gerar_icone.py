@@ -2,18 +2,32 @@
 
 - Windows: empacotamento/veu.ico
 - macOS:   empacotamento/veu.icns
+- Linux:   empacotamento/veu.png (para o atalho do menu de aplicativos)
 """
 
+import os
 import sys
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
-
-from veu.ui.tema import icone_app
-
 MACOS = sys.platform == "darwin"
-destino = Path(__file__).with_name("veu.icns" if MACOS else "veu.ico")
+LINUX = sys.platform.startswith("linux")
+if LINUX:
+    # Só desenha um PNG: não precisa de tela (o CI e servidores não têm X11).
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from veu.ui.tema import icone_app  # noqa: E402
+
 app = QApplication(sys.argv[:1])
+
+if LINUX:
+    destino = Path(__file__).with_name("veu.png")
+    icone_app().pixmap(512, 512).save(str(destino))
+    print(destino)
+    sys.exit(0)
+
+destino = Path(__file__).with_name("veu.icns" if MACOS else "veu.ico")
 lado = 1024 if MACOS else 256
 pm = icone_app().pixmap(lado, lado)
 png = destino.with_suffix(".png")

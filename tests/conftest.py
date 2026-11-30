@@ -9,6 +9,9 @@ import pytest
 # permite rodar os testes sem tela, como no CI.
 if sys.platform == "darwin":
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Linux sem tela (servidor, CI, container): sem isto o Qt aborta ao procurar o X11/Wayland.
+elif sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from tests.fixtures import gerar_pdfs
 from veu.core.policy import locais

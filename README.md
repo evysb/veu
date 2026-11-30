@@ -51,6 +51,25 @@ No Python, internet connection or administrator rights required. You can also
 open a PDF with *Open With → Véu* or by dropping it on the Dock icon. The
 command line is at `/Applications/Veu.app/Contents/MacOS/anonimizar`.
 
+### For end users (Linux)
+
+Requires a 64-bit (`x86_64`) Linux from 2022 or later: Ubuntu 22.04, Debian 12,
+Fedora 36, Linux Mint 21 or newer (glibc 2.35 or newer).
+
+1. Unpack the archive where it will live, for example:
+   ```bash
+   mkdir -p ~/Applications && tar -xzf Veu-<version>-linux-x86_64.tar.gz -C ~/Applications
+   ```
+2. Optional: add a launcher to the applications menu with
+   `~/Applications/Veu/instalar.sh` (`--remover` to undo). It also adds Véu to
+   *Open With* for PDFs.
+3. Launch it from the menu or with `~/Applications/Veu/Veu`.
+
+No Python, internet connection or `sudo` required. The command line is at
+`~/Applications/Veu/anonimizar`. If Véu does not open and the terminal shows
+`Could not load the Qt platform plugin "xcb"`, install the missing library
+(on Ubuntu/Debian, `sudo apt install libxcb-cursor0`).
+
 ### For development
 
 Requirements: Python 3.11 or newer (64-bit).
@@ -69,7 +88,7 @@ This setup is the **only step that uses the internet**. It downloads:
   recognize names;
 - the OCR language file (`por.traineddata`, 8 MB), whose SHA-256 is verified.
 
-On macOS:
+On macOS and Linux:
 
 ```bash
 python3 -m venv .venv
@@ -232,6 +251,9 @@ On macOS, `%PROGRAMDATA%\Veu` is `/Library/Application Support/Veu` and
 `%APPDATA%\Veu` is `~/Library/Application Support/Veu` (deploy via MDM, such as
 Jamf or Intune).
 
+On Linux, `%PROGRAMDATA%\Veu\politica.yaml` is `/etc/veu/politica.yaml` and
+`%APPDATA%\Veu` is `~/.config/veu` (or `$XDG_CONFIG_HOME/veu`).
+
 ## Scanned PDFs (OCR)
 
 Véu decides, page by page, when to apply OCR:
@@ -260,7 +282,8 @@ OCR resolution and activation are under *Configurações… → OCR e auditoria*
 
 On every anonymization, Véu writes a **receipt** to
 `%LOCALAPPDATA%\Veu\auditoria\recibos.jsonl` (on macOS,
-`~/Library/Application Support/Veu/auditoria/recibos.jsonl`) containing:
+`~/Library/Application Support/Veu/auditoria/recibos.jsonl`; on Linux,
+`~/.local/share/veu/auditoria/recibos.jsonl`) containing:
 
 - date and time;
 - system user and machine name;
@@ -306,7 +329,7 @@ anonimizar --help
   `2` nothing was written (missing `--sem-revisao`) · `3` usage or file error.
 
 In the development version, the command is `.\.venv\Scripts\anonimizar.exe`
-(`.venv/bin/anonimizar` on macOS).
+(`.venv/bin/anonimizar` on macOS and Linux).
 
 ## Packaging
 
@@ -363,7 +386,37 @@ The app takes about 260 MB, and the `.zip` 145 MB. Points to note:
 - **Gatekeeper:** without a Developer ID and notarization (`xcrun notarytool`),
   users have to allow the app on first launch (see *Installation*).
 
-**Linux:** there are no builds yet.
+### Linux
+
+```bash
+bash empacotamento/construir_linux.sh
+```
+
+Same steps as on macOS, without signing. The script:
+
+1. downloads and verifies the models, runs the tests and generates the icon
+   (`veu.png`);
+2. runs PyInstaller, which produces `dist/Veu/` with `Veu` and `anonimizar`;
+3. tests `anonimizar` on a native and a scanned medical record, and `Veu` with a
+   startup test in a real window (X11; without a display it uses `xvfb-run`);
+4. produces `dist/Veu-<version>-linux-<architecture>.tar.gz`, with the folder,
+   the sample policy, `LEIA-ME.md`, the icon and `instalar.sh`
+   ([empacotamento/linux/instalar.sh](empacotamento/linux/instalar.sh)), which
+   adds the menu launcher. It is a `.tar.gz` rather than a `.zip` to keep
+   symbolic links and executable permissions.
+
+Points to note:
+
+- **glibc:** the build only runs on distributions whose glibc is the same as or
+  newer than the build machine's. That is why the released version is built by
+  GitHub Actions ([.github/workflows/linux.yml](.github/workflows/linux.yml)) on
+  an `ubuntu-22.04` runner (glibc 2.35), the same way as the Intel macOS
+  version: run *Build Linux* from the *Actions* tab with a tag, or push a `v*`
+  tag.
+- **System libraries:** Qt needs some X11 libraries (`libxcb-cursor0`,
+  `libxkbcommon-x11-0` and others); the workflow lists them. PyInstaller copies
+  into the package the ones it finds on the build machine.
+- **Architecture:** `x86_64` only for now.
 
 ## Tests
 
@@ -371,8 +424,9 @@ The app takes about 260 MB, and the `.zip` 145 MB. Points to note:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-On macOS, `.venv/bin/python -m pytest`. The interface tests run with Qt's
-`offscreen` platform there (no windows are shown).
+On macOS and Linux, `.venv/bin/python -m pytest`. On macOS, and on Linux
+without a display, the interface tests run with Qt's `offscreen` platform (no
+windows are shown).
 
 The test PDFs are **synthetic, with fictitious data**: native text, multiple
 columns, a table, text split across lines, a rotated page, a scanned page, a
