@@ -3,10 +3,11 @@
 
 - Windows: dist/Veu/ com Veu.exe e anonimizar.exe.
 - macOS:   dist/Veu.app, com o anonimizar em Veu.app/Contents/MacOS/.
+- Linux:   dist/Veu/ com Veu e anonimizar.
 
 Uso (a partir da raiz do projeto):  pyinstaller empacotamento/veu.spec --noconfirm
-Prefira os scripts empacotamento/construir.ps1 (Windows) e empacotamento/construir.sh (macOS),
-que preparam os modelos e testam o resultado.
+Prefira os scripts empacotamento/construir.ps1 (Windows), empacotamento/construir.sh (macOS)
+e empacotamento/construir_linux.sh (Linux), que preparam os modelos e testam o resultado.
 
 Modo "onedir" (pasta) de propósito: as bibliotecas do Qt (LGPL) ficam como
 arquivos separados e substituíveis, como a licença pede, e o programa abre
@@ -85,7 +86,10 @@ def _desnecessario(destino: str) -> bool:
     """Partes do Qt que o Véu não usa (interface só com widgets, sem QML/OpenGL)."""
     nome = destino.replace("\\", "/").lower()
     base = nome.rsplit("/", 1)[-1]
-    if base in ("opengl32sw.dll", "qt6pdf.dll") or base.startswith(("qt6quick", "qt6qml", "qt6virtualkeyboard")):
+    if base in ("opengl32sw.dll", "qt6pdf.dll"):
+        return True
+    # Windows: Qt6Quick.dll; Linux: libQt6Quick.so.6
+    if base.removeprefix("lib").startswith(("qt6quick", "qt6qml", "qt6virtualkeyboard", "qt6pdf")):
         return True
     # macOS: o Qt vem em frameworks (QtQuick.framework/Versions/A/QtQuick, libqtquick*.dylib...)
     if any(parte.removeprefix("lib").startswith(_QT_SEM_USO) for parte in nome.split("/")):

@@ -47,6 +47,25 @@ Não precisa de Python, de internet nem de permissão de administrador. Também 
 para abrir um PDF com *Abrir com → Véu* ou soltando-o no ícone do Dock. A linha
 de comando fica em `/Applications/Veu.app/Contents/MacOS/anonimizar`.
 
+### Para usar (Linux)
+
+Requer um Linux de 64 bits (`x86_64`) de 2022 para cá: Ubuntu 22.04, Debian 12,
+Fedora 36, Linux Mint 21 ou mais recentes (glibc 2.35 ou mais nova).
+
+1. Descompacte o pacote onde ele vai ficar, por exemplo:
+   ```bash
+   mkdir -p ~/Aplicativos && tar -xzf Veu-<versão>-linux-x86_64.tar.gz -C ~/Aplicativos
+   ```
+2. Opcional: crie o atalho no menu de aplicativos com
+   `~/Aplicativos/Veu/instalar.sh` (`--remover` para desfazer). Ele também
+   coloca o Véu em *Abrir com* para PDFs.
+3. Abra pelo menu ou com `~/Aplicativos/Veu/Veu`.
+
+Não precisa de Python, de internet nem de `sudo`. A linha de comando fica em
+`~/Aplicativos/Veu/anonimizar`. Se o Véu não abrir e o terminal mostrar
+`Could not load the Qt platform plugin "xcb"`, instale a biblioteca que falta
+(no Ubuntu/Debian, `sudo apt install libxcb-cursor0`).
+
 ### Para desenvolver
 
 Requisitos: Python 3.11 ou mais recente (64 bits).
@@ -66,7 +85,7 @@ A preparação é a **única etapa que usa a internet**. Ela baixa:
 - o arquivo de idioma do OCR (`por.traineddata`, 8 MB), cujo SHA-256 é
   conferido.
 
-No macOS:
+No macOS e no Linux:
 
 ```bash
 python3 -m venv .venv
@@ -228,6 +247,9 @@ No macOS, `%PROGRAMDATA%\Veu` corresponde a `/Library/Application Support/Veu` e
 `%APPDATA%\Veu` a `~/Library/Application Support/Veu` (distribua via MDM, como
 Jamf ou Intune).
 
+No Linux, `%PROGRAMDATA%\Veu\politica.yaml` corresponde a `/etc/veu/politica.yaml`
+e `%APPDATA%\Veu` a `~/.config/veu` (ou `$XDG_CONFIG_HOME/veu`).
+
 ## PDFs escaneados (OCR)
 
 O Véu decide, página por página, quando aplicar OCR:
@@ -257,7 +279,8 @@ Resolução e ativação do OCR ficam em *Configurações… → OCR e auditoria
 
 A cada anonimização, o Véu grava um **recibo** em
 `%LOCALAPPDATA%\Veu\auditoria\recibos.jsonl` (no macOS,
-`~/Library/Application Support/Veu/auditoria/recibos.jsonl`) com:
+`~/Library/Application Support/Veu/auditoria/recibos.jsonl`; no Linux,
+`~/.local/share/veu/auditoria/recibos.jsonl`) com:
 
 - data e hora;
 - usuário do sistema e nome da máquina;
@@ -302,7 +325,7 @@ anonimizar --help
   `2` nada foi gerado (falta `--sem-revisao`) · `3` erro de uso ou de arquivo.
 
 Na versão de desenvolvimento, o comando é `.\.venv\Scripts\anonimizar.exe`
-(`.venv/bin/anonimizar` no macOS).
+(`.venv/bin/anonimizar` no macOS e no Linux).
 
 ## Empacotamento
 
@@ -359,7 +382,37 @@ O app ocupa cerca de 260 MB, e o `.zip`, 145 MB. Pontos de atenção:
 - **Gatekeeper:** sem Developer ID e notarização (`xcrun notarytool`), os
   usuários precisam liberar o app na primeira abertura (veja *Instalação*).
 
-**Linux:** ainda não há builds.
+### Linux
+
+```bash
+bash empacotamento/construir_linux.sh
+```
+
+São os mesmos passos do macOS, sem a assinatura. O script:
+
+1. baixa e confere os modelos, roda os testes e gera o ícone (`veu.png`);
+2. roda o PyInstaller, que gera `dist/Veu/` com `Veu` e `anonimizar`;
+3. testa o `anonimizar` num prontuário nativo e num escaneado, e o `Veu` com um
+   teste de inicialização numa janela de verdade (X11; sem tela, usa o
+   `xvfb-run`);
+4. gera `dist/Veu-<versão>-linux-<arquitetura>.tar.gz`, com a pasta, a política
+   de exemplo, este LEIA-ME, o ícone e o `instalar.sh`
+   ([empacotamento/linux/instalar.sh](empacotamento/linux/instalar.sh)), que cria
+   o atalho no menu. É `.tar.gz`, e não `.zip`, para preservar os links
+   simbólicos e as permissões de execução.
+
+Pontos de atenção:
+
+- **glibc:** o resultado só roda em distribuições com glibc igual ou mais nova
+  que a da máquina que o construiu. Por isso a versão distribuída é gerada pelo
+  GitHub Actions ([.github/workflows/linux.yml](.github/workflows/linux.yml))
+  num runner `ubuntu-22.04` (glibc 2.35), da mesma forma que a versão Intel do
+  macOS: na aba *Actions*, rode *Build Linux* informando uma tag, ou envie uma
+  tag `v*`.
+- **Bibliotecas do sistema:** o Qt precisa de algumas bibliotecas do X11
+  (`libxcb-cursor0`, `libxkbcommon-x11-0` e outras); o workflow mostra a lista.
+  O PyInstaller copia para o pacote as que encontra na máquina de construção.
+- **Arquitetura:** só `x86_64` por enquanto.
 
 ## Testes
 
@@ -367,8 +420,9 @@ O app ocupa cerca de 260 MB, e o `.zip`, 145 MB. Pontos de atenção:
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-No macOS, `.venv/bin/python -m pytest`. Lá os testes de interface rodam com a
-plataforma `offscreen` do Qt (nenhuma janela aparece).
+No macOS e no Linux, `.venv/bin/python -m pytest`. No macOS, e no Linux sem
+tela, os testes de interface rodam com a plataforma `offscreen` do Qt (nenhuma
+janela aparece).
 
 Os PDFs de teste são **sintéticos, com dados fictícios**: texto nativo, várias
 colunas, tabela, texto quebrado entre linhas, página rotacionada, página
